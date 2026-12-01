@@ -1637,6 +1637,42 @@ class AdminAutosaveTests(TransactionTestCase):
         self.assertEqual(beat.title, "Autosaved beat")
         self.assertEqual(log_entries.count(), 0)
 
+    def test_make_live_action_publishes_selected_drafts(self):
+        beat = self.make_beat()
+        other = BeatFactory(is_draft=True)
+        already_live = BeatFactory(is_draft=False)
+
+        response = self.client.post(
+            "/admin/blog/beat/",
+            {"action": "make_live", "_selected_action": [beat.pk, already_live.pk]},
+            follow=True,
+        )
+
+        self.assertContains(response, "Made 1 draft beat live.")
+        beat.refresh_from_db()
+        other.refresh_from_db()
+        self.assertFalse(beat.is_draft)
+        self.assertTrue(other.is_draft)
+        self.assertEqual(self.log_entries_for(beat).count(), 1)
+        self.assertEqual(self.log_entries_for(already_live).count(), 0)
+
+    def test_make_live_action_skips_replacement_entries(self):
+        note = NoteFactory()
+        replacement = EntryFactory(is_draft=True, replacement_note=note)
+        plain = EntryFactory(is_draft=True)
+
+        response = self.client.post(
+            "/admin/blog/entry/",
+            {"action": "make_live", "_selected_action": [replacement.pk, plain.pk]},
+            follow=True,
+        )
+
+        self.assertContains(response, "Skipped 1 replacement draft(s)")
+        replacement.refresh_from_db()
+        plain.refresh_from_db()
+        self.assertTrue(replacement.is_draft)
+        self.assertFalse(plain.is_draft)
+
     def test_beat_normal_change_still_creates_admin_log_entry(self):
         beat = self.make_beat()
         log_entries = self.log_entries_for(beat)
