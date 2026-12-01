@@ -1,7 +1,7 @@
 import datetime
 import json
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.postgres.search import SearchQuery, SearchRank
 from django.db.models.functions import Length
 from django.db.models import F
@@ -82,9 +82,28 @@ class BaseAdmin(admin.ModelAdmin):
     autocomplete_fields = ("tags",)
     readonly_fields = ("import_ref",)
     exclude = ("search_document",)
+    actions = ("make_live",)
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("tags")
+
+    @admin.action(description="Make selected drafts live", permissions=["change"])
+    def make_live(self, request, queryset):
+        drafts = list(self.publishable_drafts(request, queryset.filter(is_draft=True)))
+        for obj in drafts:
+            self.log_change(request, obj, "Made live")
+        updated = queryset.filter(pk__in=[obj.pk for obj in drafts]).update(
+            is_draft=False
+        )
+        name = (
+            self.model._meta.verbose_name
+            if updated == 1
+            else (self.model._meta.verbose_name_plural)
+        )
+        self.message_user(request, f"Made {updated} draft {name} live.")
+
+    def publishable_drafts(self, request, drafts):
+        return drafts
 
     def get_search_results(self, request, queryset, search_term):
         if not search_term:
@@ -193,6 +212,20 @@ class EntryAdmin(AutosaveAdminMixin, BaseAdmin):
     prepopulated_fields = {"slug": ("title",)}
     search_fields = ("title", "body")
     list_filter = ("created", "series")
+
+    def publishable_drafts(self, request, drafts):
+        # Replacement drafts must go live via "Go live with replacement",
+        # which also moves the original blogmark or note back to draft.
+        replacements = drafts.exclude(replacement_blogmark=None, replacement_note=None)
+        skipped = replacements.count()
+        if skipped:
+            self.message_user(
+                request,
+                f"Skipped {skipped} replacement draft(s): use Go live with "
+                "replacement on each of those instead.",
+                messages.WARNING,
+            )
+        return drafts.filter(replacement_blogmark=None, replacement_note=None)
 
     def get_urls(self):
         return [
