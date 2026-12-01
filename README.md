@@ -6,35 +6,25 @@ The code that runs my weblog, https://simonwillison.net/
 
 ## Development
 
-Dependencies are managed with [uv](https://docs.astral.sh/uv/). They are declared in `pyproject.toml` and pinned in `uv.lock`, and `.python-version` selects Python 3.13. There is no `requirements.txt`, and no need to create or activate a virtual environment by hand: `uv run` creates `.venv` on first use and keeps it in sync with `uv.lock`.
+Development tasks run through [just](https://just.systems/), which uses [uv](https://docs.astral.sh/uv/) to manage dependencies. They are declared in `pyproject.toml` and pinned in `uv.lock`, and `.python-version` selects Python 3.13. There is no `requirements.txt`, and no need to create or activate a virtual environment: the first `just` command creates `.venv` and later ones keep it in sync with `uv.lock`.
 
-You need uv, a local PostgreSQL server and a database:
+You need just, uv, a local PostgreSQL server and a database. The `Justfile` sets `DATABASE_URL` to `postgres:///simonwillisonblog` for you:
 
 ```bash
 createdb simonwillisonblog
-export DATABASE_URL=postgres:///simonwillisonblog
-uv run ./manage.py migrate
+just manage migrate
 ```
 
-Then prefix any command with `uv run`:
+The recipes:
 
-```bash
-DJANGO_DEBUG=1 uv run ./manage.py runserver
-uv run ./manage.py test --keepdb
-uv run ./manage.py shell
-```
-
-### Scripts
-
-These wrap `uv run` so you don't have to remember the details:
-
-- `just test` collects static files, then runs the tests with `--keepdb`. Extra arguments are passed through, e.g. `just test -k test_homepage`.
+- `just test` collects static files, then runs the tests with `--keepdb`. Extra arguments are passed through, e.g. `just test -k test_homepage`. Plain `just` does the same.
 - `just server` runs the development server with `DJANGO_DEBUG=1`, e.g. `just server 8001`.
-- `just manage <command>` runs any management command, e.g. `just manage makemigrations`.
+- `just manage <command>` runs any management command, e.g. `just manage makemigrations` or `just manage shell`.
+
+There are also some helper scripts:
+
 - `./runserver.sh` runs the development server on `0.0.0.0:8033` using an editable checkout of `s3-web-manager-django` from `~/dev/s3-web-manager-django` in place of the pinned release. It runs in an isolated environment, not `.venv`, because the pinned copy in `.venv` would otherwise take precedence.
 - `./claude-run-tests.sh` and `./claude-web-test.sh` set up PostgreSQL and run the tests in a fresh Linux container, such as Claude Code on the web.
-
-The `Justfile` sets `DATABASE_URL` to `postgres:///simonwillisonblog` for you.
 
 ### Changing dependencies
 
