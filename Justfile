@@ -1,6 +1,6 @@
 export DATABASE_URL := "postgres:///simonwillisonblog"
 
-uv_run := "uv run --with-requirements requirements.txt"
+uv_run := "uv run"
 
 # Run tests
 @default: test

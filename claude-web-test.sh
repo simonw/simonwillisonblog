@@ -32,15 +32,10 @@ USAGE
 fi
 
 # ---- Virtualenv setup ----
-if [ ! -d ".venv312" ]; then
-    echo "Creating virtual environment (.venv312) with Python 3.12..."
-    uv venv --python 3.12 .venv312
-fi
+# Create / update .venv from uv.lock (fast no-op when already satisfied)
+uv sync --locked --quiet
 
-source .venv312/bin/activate
-
-# Install / update dependencies (fast no-op when already satisfied)
-uv pip install -r requirements.txt --quiet
+source .venv/bin/activate
 
 # ---- PostgreSQL setup ----
 if ! pg_isready -q 2>/dev/null; then

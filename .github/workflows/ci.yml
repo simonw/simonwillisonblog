@@ -22,21 +22,20 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.13"
-          cache: pip
+          enable-cache: true
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
+          uv sync --locked
       - name: Set up database
         run: |
           sudo apt-get install -y postgresql-client
           export DATABASE_URL=postgres://postgres:@localhost/test_db
-          python manage.py migrate --noinput
-          python manage.py collectstatic --noinput
+          uv run python manage.py migrate --noinput
+          uv run python manage.py collectstatic --noinput
       - name: Run tests
         run: |
           export DATABASE_URL=postgres://postgres:@localhost/test_db
-          python manage.py test -v3
+          uv run python manage.py test -v3

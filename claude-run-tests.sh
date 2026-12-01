@@ -7,18 +7,12 @@ set -e
 # Change to project directory
 cd "$(dirname "$0")"
 
-# Create virtual environment if it doesn't exist
-if [ ! -d ".venv" ]; then
-    echo "Creating virtual environment..."
-    uv venv --python 3.12 .venv
-fi
+# Create/update the virtual environment from uv.lock (idempotent)
+echo "Installing dependencies..."
+uv sync --locked --quiet
 
 # Activate virtual environment
 source .venv/bin/activate
-
-# Install dependencies (uv pip install is idempotent)
-echo "Installing dependencies..."
-uv pip install -r requirements.txt --quiet
 
 # Start PostgreSQL if not running
 if ! pg_isready -q 2>/dev/null; then

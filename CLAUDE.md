@@ -8,24 +8,25 @@ This project uses Django's built-in test framework with PostgreSQL.
 
 ### Prerequisites
 
-1. Python 3.12+ (Django 6.0 requirement)
+1. Python 3.13 (pinned in `.python-version`; uv installs it automatically)
 2. PostgreSQL database running
-3. Dependencies installed: `pip install -r requirements.txt`
+3. Dependencies installed: `uv sync --locked`
 
-### Setting up Python 3.12 with uv
+### Dependencies
 
-If your system doesn't have Python 3.12+, use `uv` to install it:
+Dependencies are managed with uv: they are declared in `pyproject.toml` and
+pinned in `uv.lock`. Heroku installs them with
+`uv sync --locked --no-default-groups`, so test-only packages belong in the
+`dev` dependency group (`uv add --dev <package>`). Add runtime packages with
+`uv add <package>` and commit both `pyproject.toml` and `uv.lock`. Do not add
+a `requirements.txt`: the Heroku build fails if both are present.
 
 ```bash
-# Install Python 3.12
-uv python install 3.12
+# Create .venv and install everything, including the dev group
+uv sync --locked
 
-# Create a virtual environment with Python 3.12
-uv venv --python 3.12 .venv312
-
-# Activate and install dependencies
-source .venv312/bin/activate
-uv pip install -r requirements.txt
+# Run commands in that environment
+uv run ./manage.py test
 ```
 
 ### Database Setup
