@@ -4,6 +4,48 @@
 
 The code that runs my weblog, https://simonwillison.net/
 
+## Development
+
+Dependencies are managed with [uv](https://docs.astral.sh/uv/). They are declared in `pyproject.toml` and pinned in `uv.lock`, and `.python-version` selects Python 3.13. There is no `requirements.txt`, and no need to create or activate a virtual environment by hand: `uv run` creates `.venv` on first use and keeps it in sync with `uv.lock`.
+
+You need uv, a local PostgreSQL server and a database:
+
+```bash
+createdb simonwillisonblog
+export DATABASE_URL=postgres:///simonwillisonblog
+uv run ./manage.py migrate
+```
+
+Then prefix any command with `uv run`:
+
+```bash
+DJANGO_DEBUG=1 uv run ./manage.py runserver
+uv run ./manage.py test --keepdb
+uv run ./manage.py shell
+```
+
+### Scripts
+
+These wrap `uv run` so you don't have to remember the details:
+
+- `just test` collects static files, then runs the tests with `--keepdb`. Extra arguments are passed through, e.g. `just test -k test_homepage`.
+- `just server` runs the development server with `DJANGO_DEBUG=1`, e.g. `just server 8001`.
+- `just manage <command>` runs any management command, e.g. `just manage makemigrations`.
+- `./runserver.sh` runs the development server on `0.0.0.0:8033` using an editable checkout of `s3-web-manager-django` from `~/dev/s3-web-manager-django` in place of the pinned release. It runs in an isolated environment, not `.venv`, because the pinned copy in `.venv` would otherwise take precedence.
+- `./claude-run-tests.sh` and `./claude-web-test.sh` set up PostgreSQL and run the tests in a fresh Linux container, such as Claude Code on the web.
+
+The `Justfile` sets `DATABASE_URL` to `postgres:///simonwillisonblog` for you.
+
+### Changing dependencies
+
+```bash
+uv add some-package          # runtime dependency
+uv add --dev some-package    # test or development only
+uv lock --upgrade-package django
+```
+
+Commit both `pyproject.toml` and `uv.lock`. Heroku installs with `uv sync --locked --no-default-groups`, so the build fails if `uv.lock` is out of date, and packages in the `dev` group are not installed in production. Don't add a `requirements.txt`: the Heroku build errors if it finds files for more than one package manager.
+
 ## Search Engine
 
 This blog includes a built-in search engine. Here's how it works:

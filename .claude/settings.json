@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && uv python install 3.12 && uv venv --python 3.12 .venv312 && . .venv312/bin/activate && uv pip install -q -r requirements.txt || true"
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && uv sync --locked --quiet || true"
           },
           {
             "type": "command",
