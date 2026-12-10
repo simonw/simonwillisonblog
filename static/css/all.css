@@ -888,7 +888,7 @@ h2.overband .overband-nav a {
   margin-right: 0.8em;
 }
 @media (max-width: 480px) {
-  h2.overband .overband-nav .elsewhere-link {
+  h2.overband .overband-nav .guides-link {
     display: none;
   }
 }
