@@ -1,0 +1,15 @@
+{% if obj.series %}{% with obj.series_info as series_info %}
+<div class="series-info">
+  <p>Part of series <strong><a href="{{ obj.series.get_absolute_url }}">{{ obj.series.title }}</a></strong></p>
+  <ol start="{{ series_info.start }}">
+    {% for other in series_info.items %}
+      {% if other.is_current %}
+        <li><strong>{{ other.obj.series_title }}</strong> - {{ other.obj.created }} </li>
+      {% else %}
+        <li><a href="{{ other.obj.get_absolute_url }}">{{ other.obj.series_title }}</a> - {{ other.obj.created }} </li>
+      {% endif %}
+    {% endfor %}
+    {% if series_info.has_next %}<li style="list-style-type: none;"><a href="{{ obj.series.get_absolute_url }}">&#8230; more</a></li>{% endif %}
+  </ol>
+</div>
+{% endwith %}{% endif %}

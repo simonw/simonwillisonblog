@@ -25,6 +25,7 @@
 <div class="metabox">
 <p class="this-is">This is a <strong>link post</strong> by Simon Willison, posted on <a href="/{{ blogmark.created|date:"Y/M/j/" }}">{{ blogmark.created|date:"jS F Y" }}</a>.</p>
 
+{% include "_series_info.html" with obj=blogmark %}
 {% include "_tags.html" with obj=blogmark %}
 
 {% if not sponsor_message %}<div data-ea-publisher="simonwillisonnet" data-ea-type="text"></div>{% endif %}

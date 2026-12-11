@@ -22,6 +22,7 @@
 <div class="metabox">
 <p class="this-is">This is a <strong>quotation</strong> collected by Simon Willison, posted on <a href="/{{ quotation.created|date:"Y/M/j/" }}">{{ quotation.created|date:"jS F Y" }}</a>.</p>
 
+{% include "_series_info.html" with obj=quotation %}
 {% include "_tags.html" with obj=quotation %}
 </div> <!-- .metabox -->
 {% endblock %}

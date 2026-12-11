@@ -850,9 +850,7 @@ def series_index(request):
         request,
         "series_index.html",
         {
-            "all_series": Series.objects.all().annotate(
-                num_entries=models.Count("entry")
-            ),
+            "all_series": Series.objects.all(),
         },
     )
 
@@ -865,8 +863,8 @@ def archive_series(request, slug):
         {
             "series": series,
             "items": [
-                {"type": "entry", "obj": obj}
-                for obj in series.entry_set.order_by("created").prefetch_related("tags")
+                {"type": obj.series_type, "obj": obj}
+                for obj in series.items_oldest_first(prefetch_tags=True)
             ],
         },
     )

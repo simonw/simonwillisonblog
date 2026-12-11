@@ -26,6 +26,7 @@
 <div class="metabox">
 <p class="this-is">This is a <strong>note</strong> by Simon Willison, posted on <a href="/{{ note.created|date:"Y/M/j/" }}">{{ note.created|date:"jS F Y" }}</a>.</p>
 
+{% include "_series_info.html" with obj=note %}
 {% include "_tags.html" with obj=note %}
 
 {% if not sponsor_message %}<div data-ea-publisher="simonwillisonnet" data-ea-type="text"></div>{% endif %}

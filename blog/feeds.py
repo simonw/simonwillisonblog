@@ -242,7 +242,7 @@ class SeriesFeed(Everything):
         self.series = series
 
     def items(self):
-        return list(self.series.entry_set.all().order_by("-created"))
+        return list(reversed(self.series.items_oldest_first(prefetch_tags=True)))
 
 
 class EverythingTagged(Everything):

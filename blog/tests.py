@@ -5361,3 +5361,128 @@ class LivePhotoTests(TransactionTestCase):
     def test_admin_index_links_to_live_photo(self):
         self.client.login(username="admin", password="password")
         self.assertContains(self.client.get("/admin/"), 'href="/admin/live-photo/"')
+
+
+class SeriesMixedContentTests(TransactionTestCase):
+    def setUp(self):
+        from blog.models import Series
+
+        self.series = Series.objects.create(
+            slug="mixed", title="Mixed series", summary="A series of things"
+        )
+        base = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+        self.entry = EntryFactory(
+            series=self.series, title="The entry", created=base, body="<p>Hi</p>"
+        )
+        self.blogmark = BlogmarkFactory(
+            series=self.series,
+            link_title="The link",
+            created=base + timedelta(days=1),
+        )
+        self.quotation = QuotationFactory(
+            series=self.series,
+            source="Somebody",
+            quotation="A quote",
+            created=base + timedelta(days=2),
+        )
+        self.note = NoteFactory(
+            series=self.series, body="A note", created=base + timedelta(days=3)
+        )
+        self.draft_note = NoteFactory(
+            series=self.series,
+            body="Draft note",
+            title="Secret draft",
+            is_draft=True,
+            created=base + timedelta(days=4),
+        )
+
+    def test_items_oldest_first(self):
+        self.assertEqual(
+            self.series.items_oldest_first(),
+            [self.entry, self.blogmark, self.quotation, self.note],
+        )
+
+    def test_series_titles(self):
+        self.assertEqual(self.entry.series_title(), "The entry")
+        self.assertEqual(self.blogmark.series_title(), "The link")
+        self.assertEqual(self.quotation.series_title(), "Quoting Somebody")
+        self.assertEqual(self.note.series_title(), "Note on 4th January 2026")
+
+    def test_series_page_shows_all_types(self):
+        response = self.client.get("/series/mixed/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["obj"] for item in response.context["items"]],
+            [self.entry, self.blogmark, self.quotation, self.note],
+        )
+        self.assertEqual(
+            [item["type"] for item in response.context["items"]],
+            ["entry", "blogmark", "quotation", "note"],
+        )
+        self.assertNotContains(response, "Draft note")
+
+    def test_series_index_lists_all_types(self):
+        response = self.client.get("/series/")
+        for text in ("The entry", "The link", "Quoting Somebody", "Note on 4th"):
+            self.assertContains(response, text)
+        self.assertNotContains(response, "Secret draft")
+
+    def test_series_feed_includes_all_types(self):
+        response = self.client.get("/series/mixed.atom")
+        self.assertEqual(response.status_code, 200)
+        root = ET.fromstring(response.content)
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        titles = [e.find("atom:title", ns).text for e in root.findall("atom:entry", ns)]
+        self.assertEqual(
+            titles,
+            ["Note on 4th January 2026", "Quoting Somebody", "The link", "The entry"],
+        )
+
+    def test_sidebar_on_each_item_type(self):
+        for obj in (self.entry, self.blogmark, self.quotation, self.note):
+            with self.subTest(obj=obj.series_type):
+                response = self.client.get(obj.get_absolute_url())
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="series-info"')
+                self.assertContains(
+                    response,
+                    '<a href="/series/mixed/">Mixed series</a>',
+                    html=True,
+                )
+                self.assertContains(
+                    response,
+                    "<li><strong>{}</strong> - ".format(obj.series_title()),
+                )
+                for other in (self.entry, self.blogmark, self.quotation, self.note):
+                    if other is not obj:
+                        self.assertContains(
+                            response,
+                            '<a href="{}">{}</a>'.format(
+                                other.get_absolute_url(), other.series_title()
+                            ),
+                        )
+                self.assertNotContains(response, "Secret draft")
+
+    def test_current_item_not_confused_with_same_pk_other_type(self):
+        info = self.note.series_info()
+        current = [i["obj"] for i in info["items"] if i["is_current"]]
+        self.assertEqual(current, [self.note])
+
+    def test_sidebar_windowing_with_mixed_types(self):
+        base = datetime.datetime(2026, 2, 1, tzinfo=datetime.timezone.utc)
+        extras = [
+            NoteFactory(
+                series=self.series, body="n%d" % i, created=base + timedelta(days=i)
+            )
+            for i in range(6)
+        ]
+        # 10 published items now; the last one shows the 3 before it
+        info = extras[-1].series_info()
+        self.assertEqual(info["start"], 7)
+        self.assertEqual(len(info["items"]), 4)
+        self.assertFalse(info["has_next"])
+        self.assertTrue(info["items"][-1]["is_current"])
+        # The quotation (item 3) shows the first 7 with a "more" link
+        info = self.quotation.series_info()
+        self.assertEqual(info["start"], 1)
+        self.assertTrue(info["has_next"])

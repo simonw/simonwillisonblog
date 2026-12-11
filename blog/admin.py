@@ -289,12 +289,14 @@ class LiveUpdateAdmin(admin.ModelAdmin):
 class QuotationAdmin(AutosaveAdminMixin, BaseAdmin):
     search_fields = ("tags__tag", "quotation")
     list_display = ("__str__", "source", "created", "tag_summary", "is_draft")
+    list_filter = ("created", "is_draft", "series")
     prepopulated_fields = {"slug": ("source",)}
 
 
 @admin.register(Blogmark)
 class BlogmarkAdmin(ConvertToEntryAdminMixin, AutosaveAdminMixin, BaseAdmin):
     search_fields = ("tags__tag", "commentary")
+    list_filter = ("created", "is_draft", "series")
     prepopulated_fields = {"slug": ("link_title",)}
 
 
@@ -302,6 +304,7 @@ class BlogmarkAdmin(ConvertToEntryAdminMixin, AutosaveAdminMixin, BaseAdmin):
 class NoteAdmin(ConvertToEntryAdminMixin, AutosaveAdminMixin, BaseAdmin):
     search_fields = ("tags__tag", "body")
     list_display = ("__str__", "created", "tag_summary", "is_draft")
+    list_filter = ("created", "is_draft", "series")
 
 
 class BeatAdminForm(forms.ModelForm):

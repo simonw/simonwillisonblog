@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Sum, Subquery, OuterRef, IntegerField
+from django.utils.dateformat import format as date_format
 from django.utils.dates import MONTHS_3
 from django.db.models.functions import Coalesce
 from django.utils.safestring import mark_safe
@@ -272,8 +273,19 @@ class Series(models.Model):
         else:
             return ""
 
-    def entries_ordest_first(self):
-        return self.entry_set.filter(is_draft=False).order_by("created")
+    def items_oldest_first(self, defer_entry_body=False, prefetch_tags=False):
+        "Published entries, blogmarks, quotations and notes in this series"
+        entries = self.entry_set.all()
+        if defer_entry_body:
+            entries = entries.defer("body")
+        items = []
+        for queryset in (entries, self.blogmark_set, self.quotation_set, self.note_set):
+            queryset = queryset.filter(is_draft=False)
+            if prefetch_tags:
+                queryset = queryset.prefetch_related("tags")
+            items.extend(queryset)
+        items.sort(key=lambda item: (item.created, item.series_type, item.pk))
+        return items
 
     def get_absolute_url(self):
         return "/series/{}/".format(self.slug)
@@ -459,6 +471,44 @@ class BaseModel(models.Model):
     def edit_url(self):
         return "/admin/blog/%s/%d/" % (self.__class__.__name__.lower(), self.id)
 
+    @property
+    def series_type(self):
+        return self.__class__.__name__.lower()
+
+    def series_title(self):
+        return str(self)
+
+    def series_info(self):
+        items = self.series.items_oldest_first(defer_entry_body=True)
+        keys = [(item.series_type, item.pk) for item in items]
+        has_next = False
+        start = 1
+        # If there are more than 7, only show 3 before and 3 after this one
+        if len(items) > 7:
+            try:
+                this_index = keys.index((self.series_type, self.pk))
+            except ValueError:
+                this_index = len(items)
+            if this_index < 4:
+                items = items[:7]
+                start = 1
+            else:
+                items = items[this_index - 3 : this_index + 4]
+                start = (this_index - 3) + 1
+            has_next = len(keys) > start + len(items) - 1
+        return {
+            "start": start,
+            "items": [
+                {
+                    "obj": item,
+                    "is_current": (item.series_type, item.pk)
+                    == (self.series_type, self.pk),
+                }
+                for item in items
+            ],
+            "has_next": has_next,
+        }
+
     class Meta:
         abstract = True
         ordering = ("-created",)
@@ -529,30 +579,6 @@ class Entry(BaseModel):
             "B": " ".join(self.tags.values_list("tag", flat=True)),
         }
 
-    def series_info(self):
-        entries = list(self.series.entries_ordest_first().defer("body"))
-        has_next = False
-        start = 1
-        # If there are more than 7, only show 3 before and 3 after this one
-        if len(entries) > 7:
-            entry_ids = [e.pk for e in entries]
-            try:
-                this_index = entry_ids.index(self.pk)
-            except ValueError:
-                this_index = len(entries)
-            if this_index < 4:
-                entries = entries[:7]
-                start = 1
-            else:
-                entries = entries[this_index - 3 : this_index + 4]
-                start = (this_index - 3) + 1
-            has_next = len(entry_ids) > start + len(entries) - 1
-        return {
-            "start": start,
-            "entries": entries,
-            "has_next": has_next,
-        }
-
     def multi_paragraph(self):
         return self.body.count("<p") > 1
 
@@ -610,6 +636,9 @@ class Quotation(BaseModel):
             "C": self.source,
         }
 
+    def series_title(self):
+        return "Quoting %s" % self.source
+
     def __str__(self):
         return self.body_strip_tags()
 
@@ -645,6 +674,9 @@ class Blogmark(BaseModel):
     def __str__(self):
         return self.link_title
 
+    def series_title(self):
+        return self.title or self.link_title
+
     def link_domain(self):
         return self.link_url.split("/")[2]
 
@@ -671,6 +703,11 @@ class Note(BaseModel):
 
     def body_rendered(self):
         return mark_safe(markdown(self.body))
+
+    def series_title(self):
+        if self.title:
+            return self.title
+        return "Note on {}".format(date_format(self.created, "jS F Y"))
 
     def index_components(self):
         # Note: 'A' is typically title/headline, 'C' is main body, 'B' is tags
